@@ -1,6 +1,6 @@
 import os
 
-HEADLESS = os.getenv("HEADLESS", "true").lower() == "false"
+HEADLESS = os.getenv("HEADLESS", "true").lower() == "true"
 DEFAULT_TIMEOUT = int(os.getenv("DEFAULT_TIMEOUT", "60000"))
 PAGE_LOAD_TIMEOUT = int(os.getenv("PAGE_LOAD_TIMEOUT", "45000"))
 MAX_RESULTS_TO_CHECK = int(os.getenv("MAX_RESULTS_TO_CHECK", "30"))

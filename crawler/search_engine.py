@@ -16,10 +16,12 @@ from human.behavior import random_interactions
 from core.utils import is_valid_url
 from .interceptors import intercept_route
 
-async def perform_search(page: Page, engine_name: str, keyword: str) -> List[Dict]:
+async def perform_search(page: Page, engine_name: str, keyword: str, target_domain: str = None) -> List[Dict]:
     """
     Performs search and handles pagination if site is not found on page 1.
+    Stops early when the target domain is found (item 3).
     """
+    import time
     from config.search_engines import get_search_engines
 
     engines = get_search_engines(keyword)
@@ -27,10 +29,13 @@ async def perform_search(page: Page, engine_name: str, keyword: str) -> List[Dic
 
     if not engine_config:
         logger.error(f"Engine {engine_name} configuration not found.")
+        performance_monitor.record_search(False)
         return []
 
     results = []
     max_pages = 3 # Look up to 3 pages
+    start_time = time.time()
+    found_target = False
 
     for current_page in range(1, max_pages + 1):
         logger.info(f"🔍 Searching {engine_name} - Page {current_page} for '{keyword}'...")
@@ -38,17 +43,35 @@ async def perform_search(page: Page, engine_name: str, keyword: str) -> List[Dic
         page_results = await search_in_engine_page(page, engine_config, current_page)
         results.extend(page_results)
 
-        # In a real scenario, we might want to check if the target domain is in page_results
-        # and stop if found. But for now, we return all found results.
+        # Stop early once the target domain appears in results.
+        if target_domain and any(
+            target_domain.lower() in (r.get("url") or "").lower() for r in page_results
+        ):
+            found_target = True
+            logger.info(f"🎯 دامنه هدف در صفحه {current_page} یافت شد؛ توقف جستجو.")
+            break
 
         # Handle pagination click
-        if current_page < max_pages:
+        if current_page < max_pages and not found_target:
             success = await go_to_next_page(page, engine_name)
             if not success:
                 logger.info("No more pages found or failed to navigate.")
                 break
             await asyncio.sleep(random.uniform(3, 6))
 
+    duration = time.time() - start_time
+    performance_monitor.record_search(bool(results), duration)
+    return results
+
+
+async def search_in_engine(page: Page, engine: Dict, target_domain: str = None) -> List[Dict]:
+    """Wrapper used by devices/processor.py. Extracts results from one engine."""
+    import time
+
+    start_time = time.time()
+    results = await search_in_engine_page(page, engine, 1)
+    duration = time.time() - start_time
+    performance_monitor.record_search(bool(results), duration)
     return results
 
 async def search_in_engine_page(page: Page, engine_config: Dict, page_num: int) -> List[Dict]:

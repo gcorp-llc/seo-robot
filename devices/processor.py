@@ -79,7 +79,7 @@ async def process_device(
                 if found:
                     device_spec = {
                         "user_agent": found.get("user_agent"),
-                        "viewport": {"width": 390, "height": 844} if found.get("device_type") == "mobile" else {"width": 1920, "height": 1080"},
+                        "viewport": {"width": 390, "height": 844} if found.get("device_type") == "mobile" else {"width": 1920, "height": 1080},
                         "is_mobile": found.get("device_type") == "mobile",
                         "device_scale_factor": float(found.get("device_scale_factor", 2))
                     }

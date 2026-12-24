@@ -1,129 +1,155 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-    <!-- Stats Column -->
-    <div class="md:col-span-1 space-y-6">
-        <div class="glass p-6 ios-card">
-            <div class="flex justify-between items-center mb-4">
-                <h2 class="text-xl font-semibold">وضعیت کلی</h2>
-                <button onclick="syncProxies()" class="btn btn-ghost btn-xs btn-ios">همگام‌سازی پروکسی</button>
-            </div>
-            <div class="stats stats-vertical shadow w-full bg-transparent">
-                <div class="stat">
-                    <div class="stat-title">پروکسی‌های فعال</div>
-                    <div class="stat-value text-primary">{{ active_proxies }}/{{ proxies_count }}</div>
-                </div>
-                <div class="stat">
-                    <div class="stat-title">سایت‌های هدف</div>
-                    <div class="stat-value">{{ sites.count }}</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="glass p-6 ios-card">
-            <h2 class="text-xl font-semibold mb-4">موتورهای جستجو</h2>
-            <div class="space-y-2">
-                {% for engine in engines %}
-                <div class="flex justify-between items-center">
-                    <span>{{ engine.name }}</span>
-                    {% if engine.is_active %}
-                    <span class="badge badge-success badge-sm">فعال</span>
-                    {% else %}
-                    <span class="badge badge-ghost badge-sm">غیرفعال</span>
-                    {% endif %}
-                </div>
-                {% endfor %}
-            </div>
-        </div>
+<div class="space-y-6">
+    {% if messages %}
+    <div class="space-y-2" role="status">
+        {% for message in messages %}
+        <p class="alert {% if message.tags == 'error' %}alert-error{% else %}alert-success{% endif %}">{{ message }}</p>
+        {% endfor %}
     </div>
+    {% endif %}
 
-    <!-- Main Content Column -->
-    <div class="md:col-span-2 space-y-6">
-        <div class="glass p-6 ios-card">
-            <h2 class="text-xl font-semibold mb-4">سایت‌های هدف</h2>
-            <div class="overflow-x-auto">
-                <table class="table w-full">
-                    <thead>
-                        <tr>
-                            <th>نام سایت</th>
-                            <th>آدرس</th>
-                            <th>عملیات</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for site in sites %}
-                        <tr>
-                            <td>{{ site.name }}</td>
-                            <td class="text-sm text-gray-500">{{ site.main_url }}</td>
-                            <td>
-                                <a href="{% url 'start_bot' site.id %}" class="btn btn-primary btn-sm btn-ios">شروع عملیات</a>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+    <section class="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div class="glass ios-card p-5">
+            <p class="text-sm text-gray-500">سایت‌های ثبت‌شده</p>
+            <p class="text-3xl font-semibold">{{ sites.count }}</p>
         </div>
+        <div class="glass ios-card p-5">
+            <p class="text-sm text-gray-500">صفحات ممیزی‌شده</p>
+            <p class="text-3xl font-semibold">{{ audited_pages }}</p>
+        </div>
+        <div class="glass ios-card p-5">
+            <p class="text-sm text-gray-500">ممیزی‌های اخیر</p>
+            <p class="text-3xl font-semibold">{{ jobs|length }}</p>
+        </div>
+    </section>
 
-        <div class="glass p-6 ios-card">
-            <h2 class="text-xl font-semibold mb-4">آخرین عملیات‌ها</h2>
-            <div class="space-y-4">
-                {% for job in jobs %}
-                <div class="p-4 border border-gray-100 rounded-2xl bg-white bg-opacity-40" id="job-{{ job.id }}">
-                    <div class="flex justify-between items-center mb-2">
-                        <span class="font-medium">{{ job.site.name }}</span>
-                        <span class="badge {% if job.status == 'completed' %}badge-success{% elif job.status == 'running' %}badge-info{% elif job.status == 'failed' %}badge-error{% else %}badge-ghost{% endif %} status-text">
-                            {{ job.get_status_display }}
-                        </span>
-                    </div>
-                    <div class="w-full bg-gray-200 rounded-full h-2.5 mb-2">
-                        <div class="bg-blue-600 h-2.5 rounded-full progress-bar" style="width: {{ job.progress }}%"></div>
-                    </div>
-                    <div class="flex justify-between text-xs text-gray-500">
-                        <span class="step-text">{{ job.current_step }}</span>
-                        <span>{{ job.started_at|timesince }} پیش</span>
-                    </div>
+    <section class="glass ios-card p-6">
+        <h2 class="mb-4 text-xl font-semibold">ممیزی دامنه‌های مجاز</h2>
+        <p class="mb-4 text-sm text-gray-600">
+            خزش فقط در همان مبدأ انجام می‌شود، از robots.txt پیروی می‌کند و سقف هر اجرا ۲۵ صفحه است.
+            هیچ بازدید مصنوعی، کلیک روی نتایج جستجو یا پروکسی استفاده نمی‌شود.
+        </p>
+        <div class="overflow-x-auto">
+            <table class="table w-full">
+                <thead>
+                    <tr><th>سایت</th><th>نشانی</th><th>مجوز</th><th>عملیات</th></tr>
+                </thead>
+                <tbody>
+                    {% for site in sites %}
+                    <tr>
+                        <td>{{ site.name }}</td>
+                        <td class="text-sm text-gray-500">{{ site.main_url }}</td>
+                        <td>
+                            {% if site.audit_authorized %}
+                            <span class="badge badge-success">تأییدشده</span>
+                            {% else %}
+                            <span class="badge badge-warning">نیازمند تأیید در مدیریت</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if site.audit_authorized %}
+                            <form method="post" action="{% url 'start_audit' site.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary btn-sm btn-ios">شروع ممیزی</button>
+                            </form>
+                            {% else %}
+                            <span class="text-sm text-gray-500">پس از تأیید مجوز در پنل مدیریت فعال می‌شود.</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" class="text-center text-gray-500">هنوز سایتی ثبت نشده است.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="glass ios-card p-6">
+        <h2 class="mb-4 text-xl font-semibold">آخرین ممیزی‌ها</h2>
+        <div class="space-y-4">
+            {% for job in jobs %}
+            <div class="rounded-2xl border border-gray-100 bg-white bg-opacity-40 p-4"
+                 id="job-{{ job.id }}" data-status-url="{% url 'job_status' job.id %}"
+                 data-active="{% if job.status == 'pending' or job.status == 'running' %}true{% else %}false{% endif %}">
+                <div class="mb-2 flex items-center justify-between">
+                    <span class="font-medium">{{ job.site.name }}</span>
+                    <span class="status-text badge {% if job.status == 'completed' %}badge-success{% elif job.status == 'running' %}badge-info{% elif job.status == 'failed' %}badge-error{% else %}badge-ghost{% endif %}">
+                        {{ job.get_status_display }}
+                    </span>
                 </div>
-                {% empty %}
-                <p class="text-center text-gray-400 py-4">هنوز هیچ عملیاتی انجام نشده است.</p>
-                {% endfor %}
+                <div class="mb-2 h-2.5 w-full rounded-full bg-gray-200">
+                    <div class="progress-bar h-2.5 rounded-full bg-blue-600" style="width: {{ job.progress }}%"></div>
+                </div>
+                <div class="flex justify-between text-xs text-gray-500">
+                    <span class="step-text">{{ job.current_step }}</span>
+                    <span>{{ job.started_at|timesince }} پیش</span>
+                </div>
             </div>
+            {% empty %}
+            <p class="py-4 text-center text-gray-400">هنوز ممیزی‌ای انجام نشده است.</p>
+            {% endfor %}
         </div>
-    </div>
+    </section>
+
+    <section class="glass ios-card p-6">
+        <h2 class="mb-4 text-xl font-semibold">صفحات بررسی‌شده</h2>
+        <div class="overflow-x-auto">
+            <table class="table w-full">
+                <thead><tr><th>صفحه</th><th>سایت</th><th>HTTP</th><th>عنوان</th><th>توضیحات متا</th><th>H1</th></tr></thead>
+                <tbody>
+                    {% for page in recent_pages %}
+                    <tr>
+                        <td class="max-w-xs truncate">{{ page.url }}</td>
+                        <td>{{ page.site.name }}</td>
+                        <td>{{ page.status_code|default:"—" }}</td>
+                        <td>{{ page.page_title|default:"—" }}</td>
+                        <td>{{ page.meta_description|default:"—" }}</td>
+                        <td>{{ page.h1_count }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-gray-500">هنوز صفحه‌ای ممیزی نشده است.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
 </div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
-    // Simple polling for job status
-    function updateJobs() {
-        const runningJobs = document.querySelectorAll('.badge-info');
-        runningJobs.forEach(badge => {
-            const jobId = badge.closest('[id^="job-"]').id.split('-')[1];
-            fetch(`/job-status/${jobId}/`)
-                .then(response => response.json())
-                .then(data => {
-                    const jobElem = document.getElementById(`job-${jobId}`);
-                    jobElem.querySelector('.status-text').innerText = data.status;
-                    jobElem.querySelector('.progress-bar').style.width = data.progress + '%';
-                    jobElem.querySelector('.step-text').innerText = data.current_step;
-
-                    if (data.finished) {
-                        location.reload(); // Refresh to update badges and order
-                    }
-                });
-        });
+    async function updateJobs() {
+        const cards = document.querySelectorAll('[data-status-url][data-active="true"]');
+        for (const card of cards) {
+            try {
+                const response = await fetch(card.dataset.statusUrl);
+                if (!response.ok) continue;
+                const data = await response.json();
+                const badge = card.querySelector('.status-text');
+                badge.textContent = data.status;
+                badge.classList.remove('badge-success', 'badge-info', 'badge-error', 'badge-ghost');
+                const statusClass = {
+                    completed: 'badge-success',
+                    running: 'badge-info',
+                    failed: 'badge-error',
+                    pending: 'badge-ghost'
+                }[data.status_code] || 'badge-ghost';
+                badge.classList.add(statusClass);
+                card.querySelector('.progress-bar').style.width = `${data.progress}%`;
+                card.querySelector('.step-text').textContent = data.current_step;
+                if (data.finished) {
+                    card.dataset.active = 'false';
+                    window.location.reload();
+                    return;
+                }
+            } catch (error) {
+                console.error('وضعیت ممیزی دریافت نشد:', error);
+            }
+        }
     }
-
-    setInterval(updateJobs, 3000);
-
-    function syncProxies() {
-        fetch("{% url 'proxy_sync' %}")
-            .then(response => response.json())
-            .then(data => {
-                alert(data.message);
-            });
-    }
+    setInterval(updateJobs, 4000);
 </script>
 {% endblock %}

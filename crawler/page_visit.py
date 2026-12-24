@@ -124,18 +124,8 @@ async def smart_click_and_visit(
                                     box["y"] + box["height"] / 2 + random.randint(-5, 5)
                                 )
 
-                                # گرفتن موقعیت فعلی موس (یا استفاده از مقدار پیش‌فرض)
-                                try:
-                                    current_pos = await page.evaluate("""
-                                        () => {
-                                            return {
-                                                x: window.lastMouseX || 100,
-                                                y: window.lastMouseY || 100
-                                            };
-                                        }
-                                    """)
-                                except:
-                                    current_pos = {"x": 100, "y": 100}
+                                # موقعیت موس در پایتون نگه داشته می‌شود (نه در window)
+                                current_pos = getattr(page, "_last_mouse_pos", {"x": 100, "y": 100})
 
                                 # حرکت موس با منحنی Bezier (غیرخطی)
                                 steps = random.randint(20, 35)
@@ -168,12 +158,7 @@ async def smart_click_and_visit(
                                     await page.mouse.move(x, y)
 
                                     # ذخیره موقعیت برای استفاده بعدی
-                                    await page.evaluate(f"""
-                                        () => {{
-                                            window.lastMouseX = {x};
-                                            window.lastMouseY = {y};
-                                        }}
-                                    """)
+                                    page._last_mouse_pos = {"x": x, "y": y}
 
                                     # تاخیر کوچک بین حرکات
                                     await asyncio.sleep(random.uniform(0.008, 0.025))
@@ -280,8 +265,16 @@ async def smart_click_and_visit(
                 logger.debug("📜 اسکرول اولیه...")
                 await scroll_page_naturally(page)
 
-                # 6.2: خواندن محتوا (10-30 ثانیه)
-                reading_time = random.uniform(12, 30)
+                # 6.2: خواندن محتوا بر اساس طول متن
+                try:
+                    page_text = await page.inner_text("body")
+                    word_count = len(page_text.split())
+                except Exception:
+                    word_count = 0
+                if word_count:
+                    reading_time = max(8, min(45, word_count / 200 * 60))
+                else:
+                    reading_time = random.uniform(12, 30)
                 logger.debug(f"📖 شبیه‌سازی خواندن برای {reading_time:.1f} ثانیه...")
                 await human_reading_behavior(page, duration_seconds=reading_time)
 
@@ -368,7 +361,11 @@ async def smart_click_and_visit(
 
 
 async def visit_page_naturally(
-    page: Page, url: str, target_domain: str, is_from_search: bool = False
+    page: Page,
+    url: str,
+    target_domain: str,
+    is_from_search: bool = False,
+    referer: str = None,
 ) -> bool:
     """
     بازدید طبیعی از یک صفحه با تأیید بارگذاری کامل
@@ -388,6 +385,8 @@ async def visit_page_naturally(
     - رفتار خواندن انسانی
     - اسکرول طبیعی
     """
+    import time
+    start_time = time.time()
     try:
         logger.info(f"🌐 بازدید طبیعی از: {url[:80]}...")
 
@@ -395,24 +394,32 @@ async def visit_page_naturally(
         # مرحله 1: Navigation به صفحه
         # ═══════════════════════════════════════════════════════════
         try:
-            response = await page.goto(
-                url,
-                wait_until="networkidle",  # منتظر می‌ماند تا network idle شود
-                timeout=45000,
-            )
+            goto_kwargs = {
+                "wait_until": "networkidle",
+                "timeout": 45000,
+            }
+            if referer:
+                goto_kwargs["referer"] = referer
+            response = await page.goto(url, **goto_kwargs)
 
             if not response:
                 logger.warning(f"⚠️ هیچ response دریافت نشد")
+                from core.performance_monitor import performance_monitor
+                performance_monitor.record_visit(False, time.time() - start_time)
                 return False
 
             if response.status >= 400:
                 logger.warning(f"⚠️ خطای HTTP {response.status}")
+                from core.performance_monitor import performance_monitor
+                performance_monitor.record_visit(False, time.time() - start_time)
                 return False
 
             logger.debug(f"✅ Response status: {response.status}")
 
         except PlaywrightTimeout:
             logger.warning(f"⏱️ Timeout در navigation به {url}")
+            from core.performance_monitor import performance_monitor
+            performance_monitor.record_visit(False, time.time() - start_time)
             return False
         except Exception as nav_err:
             logger.error(f"❌ خطا در navigation: {nav_err}")
@@ -444,11 +451,21 @@ async def visit_page_naturally(
         logger.debug("📜 اسکرول اولیه...")
         await scroll_page_naturally(page)
 
-        # 3.2: خواندن محتوا
-        if is_from_search:
-            reading_duration = random.uniform(12, 30)
+        # 3.2: خواندن محتوا بر اساس طول متن
+        try:
+            page_text = await page.inner_text("body")
+            word_count = len(page_text.split())
+        except Exception:
+            word_count = 0
+        if word_count:
+            base_reading = max(8, min(40, word_count / 200 * 60))
         else:
-            reading_duration = random.uniform(8, 20)
+            base_reading = random.uniform(8, 20)
+        if is_from_search:
+            reading_duration = random.uniform(base_reading * 0.8, base_reading * 1.2)
+        else:
+            reading_duration = random.uniform(base_reading * 0.6, base_reading * 1.0)
+        reading_duration = max(5, min(45, reading_duration))
 
         logger.debug(f"📖 خواندن برای {reading_duration:.1f} ثانیه...")
         await human_reading_behavior(page, reading_duration)
@@ -469,10 +486,14 @@ async def visit_page_naturally(
         await asyncio.sleep(final_wait)
 
         logger.info(f"✅ بازدید موفق از {url[:60]}...")
+        from core.performance_monitor import performance_monitor
+        performance_monitor.record_visit(True, time.time() - start_time)
         return True
 
     except Exception as e:
         logger.error(f"❌ خطا در visit_page_naturally: {e}", exc_info=True)
+        from core.performance_monitor import performance_monitor
+        performance_monitor.record_visit(False, time.time() - start_time)
         return False
 
 
