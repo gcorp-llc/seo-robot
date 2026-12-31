@@ -11,10 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
-<<<<<<< HEAD
 import secrets
-=======
->>>>>>> aaeb3b7f3796d74b6cf5eb3442072d36dd1cfc54
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -27,7 +24,6 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-<<<<<<< HEAD
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DEBUG", "False").strip().lower() == "true"
 
@@ -57,15 +53,6 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = (
 SECURE_HSTS_PRELOAD = (
     os.getenv("SECURE_HSTS_PRELOAD", "False").strip().lower() == "true"
 )
-=======
-# در محیط پروداکشن مقدار SECRET_KEY را از طریق متغیر محیطی تنظیم کنید.
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "django-insecure-$dv01mp=3_#)v7a)0_+b0q0r^wmik6iv+mruf1x9q3!(=^=k42")
-
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv("DJANGO_DEBUG", "true").lower() == "true"
-
-ALLOWED_HOSTS = os.getenv("DJANGO_ALLOWED_HOSTS", "*").split(",")
->>>>>>> aaeb3b7f3796d74b6cf5eb3442072d36dd1cfc54
 
 
 # Application definition

@@ -9,7 +9,7 @@ class SiteConfig(models.Model):
     audit_authorized = models.BooleanField(
         default=False,
         verbose_name="اجازهٔ ممیزی این سایت تأیید شده است؟",
-        help_text="فقط دامنه‌هایی را فعال کنید که مالک آن هستید یا اجازهٔ ممیزی آن‌ها را دارید.",
+        help_text="فقط دامنه‌هایی را فعال کنید که مالک آن‌ها هستید یا اجازهٔ ممیزی آن‌ها را دارید.",
     )
     search_engines_enabled = models.BooleanField(default=True, verbose_name="جستجو در موتورهای جستجو فعال باشد؟")
     visits_per_run = models.PositiveSmallIntegerField(
@@ -28,8 +28,9 @@ class SiteConfig(models.Model):
     def __str__(self):
         return self.name
 
+
 class Keyword(models.Model):
-    site = models.ForeignKey(SiteConfig, related_name='keywords', on_delete=models.CASCADE)
+    site = models.ForeignKey(SiteConfig, related_name="keywords", on_delete=models.CASCADE)
     word = models.CharField(max_length=255, verbose_name="کلمه کلیدی")
 
     class Meta:
@@ -56,6 +57,7 @@ class SearchEngine(models.Model):
     def __str__(self):
         return self.name
 
+
 class ProxySource(models.Model):
     url = models.URLField(max_length=500, verbose_name="لینک دریافت لیست پروکسی")
     last_sync = models.DateTimeField(auto_now=True, verbose_name="آخرین همگام‌سازی")
@@ -78,12 +80,9 @@ class Proxy(models.Model):
     is_active = models.BooleanField(default=True, verbose_name="فعال")
     last_checked = models.DateTimeField(null=True, blank=True, verbose_name="آخرین بررسی")
     status_code = models.IntegerField(null=True, blank=True, verbose_name="کد وضعیت")
-<<<<<<< HEAD
+    latency_ms = models.IntegerField(null=True, blank=True, verbose_name="تاخیر (میلی‌ثانیه)")
     success_count = models.IntegerField(default=0, verbose_name="تعداد موفق")
     failure_count = models.IntegerField(default=0, verbose_name="تعداد ناموفق")
-=======
-    latency_ms = models.IntegerField(null=True, blank=True, verbose_name="تاخیر (میلی‌ثانیه)")
->>>>>>> aaeb3b7f3796d74b6cf5eb3442072d36dd1cfc54
 
     class Meta:
         verbose_name = "پروکسی"
@@ -111,13 +110,13 @@ class Device(models.Model):
 
 class BotJob(models.Model):
     STATUS_CHOICES = [
-        ('pending', 'در انتظار'),
-        ('running', 'در حال اجرا'),
-        ('completed', 'تکمیل شده'),
-        ('failed', 'ناموفق'),
+        ("pending", "در انتظار"),
+        ("running", "در حال اجرا"),
+        ("completed", "تکمیل شده"),
+        ("failed", "ناموفق"),
     ]
     site = models.ForeignKey(SiteConfig, on_delete=models.CASCADE, verbose_name="سایت")
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending', verbose_name="وضعیت")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending", verbose_name="وضعیت")
     progress = models.IntegerField(default=0, verbose_name="پیشرفت")
     current_step = models.CharField(max_length=255, blank=True, verbose_name="مرحله فعلی")
     started_at = models.DateTimeField(auto_now_add=True, verbose_name="زمان شروع")
@@ -127,16 +126,10 @@ class BotJob(models.Model):
     scheduled_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان برنامه‌ریزی شده")
 
     class Meta:
-<<<<<<< HEAD
         verbose_name = "ممیزی SEO"
         verbose_name_plural = "ممیزی‌های SEO"
-        indexes = [models.Index(fields=["-started_at"], name="botjob_started_idx")]
-=======
-        verbose_name = "عملیات ربات"
-        verbose_name_plural = "عملیات‌های ربات"
         ordering = ["-started_at"]
-        indexes = [models.Index(fields=["status", "-started_at"])]
->>>>>>> aaeb3b7f3796d74b6cf5eb3442072d36dd1cfc54
+        indexes = [models.Index(fields=["-started_at"], name="botjob_started_idx")]
 
     def __str__(self):
         return f"عملیات {self.site.name} ({self.get_status_display()})"
@@ -147,12 +140,13 @@ class BotJob(models.Model):
         if not self.started_at:
             return None
         from django.utils import timezone
+
         end = self.finished_at or timezone.now()
         return int((end - self.started_at).total_seconds())
 
 
 class CrawledLink(models.Model):
-    site = models.ForeignKey(SiteConfig, related_name='crawled_links', on_delete=models.CASCADE)
+    site = models.ForeignKey(SiteConfig, related_name="crawled_links", on_delete=models.CASCADE)
     url = models.URLField(max_length=500, verbose_name="آدرس")
     is_visited = models.BooleanField(default=False, verbose_name="بازدید شده")
     status_code = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="وضعیت HTTP")
@@ -164,12 +158,12 @@ class CrawledLink(models.Model):
     class Meta:
         verbose_name = "لینک کرال شده"
         verbose_name_plural = "لینک‌های کرال شده"
-<<<<<<< HEAD
+        ordering = ["-discovered_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["site", "url"], name="unique_crawled_link_per_site"),
+        ]
         indexes = [
-            models.Index(
-                fields=["site", "-discovered_at"],
-                name="crawled_site_date_idx",
-            )
+            models.Index(fields=["site", "-discovered_at"], name="crawled_site_date_idx"),
         ]
 
     def __str__(self):
@@ -178,26 +172,26 @@ class CrawledLink(models.Model):
 
 class JobLog(models.Model):
     LEVEL_CHOICES = [
-        ('info', 'Info'),
-        ('warning', 'Warning'),
-        ('error', 'Error'),
+        ("info", "Info"),
+        ("warning", "Warning"),
+        ("error", "Error"),
     ]
-    job = models.ForeignKey(BotJob, related_name='logs', on_delete=models.CASCADE, verbose_name="عملیات")
+    job = models.ForeignKey(BotJob, related_name="logs", on_delete=models.CASCADE, verbose_name="عملیات")
     timestamp = models.DateTimeField(auto_now_add=True, verbose_name="زمان")
-    level = models.CharField(max_length=10, choices=LEVEL_CHOICES, default='info', verbose_name="سطح")
+    level = models.CharField(max_length=10, choices=LEVEL_CHOICES, default="info", verbose_name="سطح")
     message = models.TextField(verbose_name="پیام")
 
     class Meta:
         verbose_name = "لاگ عملیات"
         verbose_name_plural = "لاگ‌های عملیات"
-        ordering = ['timestamp']
+        ordering = ["timestamp"]
 
     def __str__(self):
         return f"{self.job_id}: {self.message[:50]}"
 
 
 class VisitLog(models.Model):
-    site = models.ForeignKey(SiteConfig, related_name='visits', on_delete=models.CASCADE, verbose_name="سایت")
+    site = models.ForeignKey(SiteConfig, related_name="visits", on_delete=models.CASCADE, verbose_name="سایت")
     url = models.URLField(max_length=1000, verbose_name="آدرس")
     domain = models.CharField(max_length=255, blank=True, verbose_name="دامنه")
     proxy_url = models.CharField(max_length=255, blank=True, verbose_name="پروکسی")
@@ -208,13 +202,7 @@ class VisitLog(models.Model):
     class Meta:
         verbose_name = "بازدید"
         verbose_name_plural = "بازدیدها"
-        ordering = ['-visited_at']
-=======
-        ordering = ["-discovered_at"]
-        constraints = [
-            models.UniqueConstraint(fields=["site", "url"], name="unique_crawled_link_per_site"),
-        ]
->>>>>>> aaeb3b7f3796d74b6cf5eb3442072d36dd1cfc54
+        ordering = ["-visited_at"]
 
     def __str__(self):
         return self.url

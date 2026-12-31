@@ -1,7 +1,7 @@
-# Django auditor runtime (versions verified 2026-12-15)
+# Django auditor runtime (versions verified 2026-12-31)
 Django==6.1.4
 django-q2==1.11.1
 django-tailwind==4.6.0
 django-browser-reload==1.21.0
 requests==2.34.2
-psycopg[binary]==3.3.10
+psycopg[binary]==3.3.11

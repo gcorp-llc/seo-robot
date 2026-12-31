@@ -43,10 +43,6 @@
             <nav class="flex items-center gap-2 flex-wrap" aria-label="منوی اصلی">
                 <a href="{% url 'dashboard' %}"
                    class="btn btn-sm btn-ios {% if request.resolver_match.url_name == 'dashboard' %}btn-primary{% else %}btn-ghost{% endif %}">داشبورد</a>
-                <a href="{% url 'job_list' %}"
-                   class="btn btn-sm btn-ios {% if 'job' in request.resolver_match.url_name %}btn-primary{% else %}btn-ghost{% endif %}">عملیات‌ها</a>
-                <a href="{% url 'proxy_list' %}"
-                   class="btn btn-sm btn-ios {% if 'proxy' in request.resolver_match.url_name %}btn-primary{% else %}btn-ghost{% endif %}">پروکسی‌ها</a>
                 <a href="/admin/" class="btn btn-sm btn-ghost btn-ios">تنظیمات پیشرفته</a>
                 {% if user.is_authenticated %}
                 <form method="post" action="{% url 'admin:logout' %}" class="inline">{% csrf_token %}
